@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="es-CO">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#D94E2A">
+  <meta name="description" content="Menú digital con pedidos directos a WhatsApp, código QR imprimible y control de mesas, fiados y caja 100% sin internet para restaurantes.">
+  <title>MesaLista — Menú QR, Pedidos WhatsApp y Caja Offline</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/favicon.svg">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="stylesheet" href="./assets/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar no-print">
+      <div class="brand-wrap">
+        <div class="brand-mark" aria-hidden="true">ML</div>
+        <div class="brand-copy">
+          <h1 class="brand-name" id="bizNameHeading">Asadero El Fogón Chairense</h1>
+          <div class="brand-sub">
+            <span id="bizCityBadge">Cartagena del Chairá, Caquetá</span>
+            <span class="dot-sep">·</span>
+            <span class="offline-pill" id="offlineStatusPill">Funciona sin internet</span>
+          </div>
+        </div>
+      </div>
+      <div class="header-actions">
+        <button type="button" class="btn btn-soft btn-sm" id="openQrModalBtn">Cartel QR</button>
+        <button type="button" class="btn btn-outline btn-sm" id="openConfigBtn" title="Personalizar nombre, WhatsApp y menú">Personalizar</button>
+      </div>
+    </header>
+
+    <!-- Primary Mode Tabs -->
+    <nav class="mode-tabs no-print" role="tablist" aria-label="Vistas del restaurante">
+      <button type="button" class="mode-tab is-active" id="tabMenuBtn" data-tab="menu" role="tab" aria-selected="true">Menú &amp; WhatsApp</button>
+      <button type="button" class="mode-tab" id="tabTablesBtn" data-tab="tables" role="tab" aria-selected="false">
+        <span>Mesas</span>
+        <span class="tab-badge" id="occupiedTablesBadge">0</span>
+      </button>
+      <button type="button" class="mode-tab" id="tabCashBtn" data-tab="cash" role="tab" aria-selected="false">
+        <span>Caja &amp; Fiados</span>
+        <span class="tab-badge is-warn is-hidden" id="fiadosCountBadge">0</span>
+      </button>
+    </nav>
+
+    <main class="main-wrap no-print">
+      <!-- VIEW 1: CUSTOMER MENU + WHATSAPP ORDERING -->
+      <section class="view-section" id="viewMenu">
+        <div class="hero-strip">
+          <div>
+            <p class="hero-tagline" id="bizTagline">Sabor al carbón, almuerzos ejecutivos y domicilios rápidos</p>
+            <p class="hero-meta" id="bizDeliveryInfo">Domicilio local: $ 3.000 · Pagos: Efectivo, Nequi y Daviplata</p>
+          </div>
+          <div class="search-wrap">
+            <input type="search" id="menuSearchInput" class="input-field" placeholder="Buscar plato, bebida o precio...">
+          </div>
+        </div>
+
+        <div class="cat-row" id="categoryPills"></div>
+
+        <div class="menu-grid" id="menuGrid"></div>
+      </section>
+
+      <!-- VIEW 2: WAITER / KITCHEN TABLES POS (100% OFFLINE) -->
+      <section class="view-section is-hidden" id="viewTables">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Control de Mesas y Comandas</h2>
+            <p class="section-sub">Toca una mesa para anotar platos, enviar a cocina, dividir cuenta o cobrar sin internet.</p>
+          </div>
+          <div class="legend-row">
+            <span class="legend-pill is-free">Libre</span>
+            <span class="legend-pill is-kitchen">En cocina</span>
+            <span class="legend-pill is-served">Servida</span>
+          </div>
+        </div>
+
+        <div class="tables-grid" id="tablesGrid"></div>
+
+        <!-- Active Table Drawer / Card -->
+        <section class="table-editor is-hidden" id="tableEditorCard" aria-live="polite">
+          <div class="table-editor-head">
+            <div>
+              <h3 class="editor-title" id="editorTableTitle">Mesa 1</h3>
+              <span class="status-pill" id="editorStatusPill">Libre</span>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="closeTableEditorBtn">Cerrar</button>
+          </div>
+
+          <div class="editor-split">
+            <div class="editor-picker">
+              <div class="mini-label">Agregar platos rápido</div>
+              <input type="search" id="posDishSearch" class="input-field input-sm" placeholder="Filtrar plato...">
+              <div class="quick-dishes" id="posQuickDishes"></div>
+            </div>
+
+            <div class="editor-order">
+              <div class="mini-label">Comanda actual</div>
+              <div class="order-items-list" id="tableOrderItems"></div>
+
+              <div class="field-group">
+                <label class="mini-label" for="tableKitchenNote">Nota para cocina</label>
+                <input type="text" id="tableKitchenNote" class="input-field input-sm" placeholder="Ej: sin cebolla, término medio, jugo en leche...">
+              </div>
+
+              <div class="status-actions-row">
+                <button type="button" class="btn btn-amber btn-sm" id="markKitchenBtn">Enviar a cocina</button>
+                <button type="button" class="btn btn-blue btn-sm" id="markServedBtn">Marcar servida</button>
+                <button type="button" class="btn btn-ghost btn-sm" id="sendTableWaBtn">Cuenta a WhatsApp</button>
+              </div>
+
+              <div class="bill-summary-box">
+                <div class="bill-row">
+                  <span>Total mesa</span>
+                  <strong class="bill-total" id="tableTotalDisplay">$ 0</strong>
+                </div>
+                <div class="split-row">
+                  <span class="mini-note">Dividir cuenta:</span>
+                  <button type="button" class="chip-sm" data-split="2">÷ 2</button>
+                  <button type="button" class="chip-sm" data-split="3">÷ 3</button>
+                  <button type="button" class="chip-sm" data-split="4">÷ 4</button>
+                  <span class="split-result" id="splitResultText"></span>
+                </div>
+              </div>
+
+              <div class="checkout-box">
+                <div class="mini-label">Cobrar mesa</div>
+                <div class="pay-methods" id="tablePayMethods">
+                  <button type="button" class="pay-chip is-active" data-pay="Efectivo">Efectivo</button>
+                  <button type="button" class="pay-chip" data-pay="Nequi">Nequi</button>
+                  <button type="button" class="pay-chip" data-pay="Daviplata">Daviplata</button>
+                  <button type="button" class="pay-chip" data-pay="Fiado">Fiado</button>
+                </div>
+
+                <div class="field-row" id="cashChangeRow">
+                  <div class="field-col">
+                    <label class="mini-label" for="tableCashReceived">Paga con (COP)</label>
+                    <input type="number" id="tableCashReceived" class="input-field input-sm" min="0" step="1000" placeholder="Ej: 50000">
+                  </div>
+                  <div class="field-col">
+                    <div class="mini-label">Devuelta</div>
+                    <div class="change-readout" id="tableChangeDisplay">$ 0</div>
+                  </div>
+                </div>
+
+                <div class="field-group is-hidden" id="fiadoCustomerRow">
+                  <label class="mini-label" for="tableFiadoName">Nombre del cliente (Fiado)</label>
+                  <input type="text" id="tableFiadoName" class="input-field input-sm" placeholder="Ej: Don Carlos (Ferretería)">
+                </div>
+
+                <div class="checkout-actions">
+                  <button type="button" class="btn btn-danger-soft btn-sm" id="clearTableBtn">Vaciar</button>
+                  <button type="button" class="btn btn-emerald" id="confirmTablePayBtn">Registrar Pago y Liberar</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+      </section>
+
+      <!-- VIEW 3: DAILY CASH REGISTER & FIADOS -->
+      <section class="view-section is-hidden" id="viewCash">
+        <div class="section-head">
+          <div>
+            <h2 class="section-title">Cierre de Caja y Fiados</h2>
+            <p class="section-sub">Todo guardado localmente en tu dispositivo. Exporta a Excel cuando cierres el turno.</p>
+          </div>
+          <div class="cash-header-btns">
+            <button type="button" class="btn btn-primary btn-sm" id="exportCsvBtn">Exportar Excel (CSV)</button>
+            <button type="button" class="btn btn-outline btn-sm" id="exportBackupBtn">Respaldo JSON</button>
+            <button type="button" class="btn btn-outline btn-sm" id="importBackupBtn">Restaurar</button>
+            <input type="file" id="importBackupInput" accept=".json,application/json" class="is-hidden">
+          </div>
+        </div>
+
+        <div class="kpi-grid">
+          <div class="kpi-card">
+            <span class="kpi-label">Vendido hoy</span>
+            <strong class="kpi-val" id="kpiTotalSales">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Efectivo</span>
+            <strong class="kpi-val is-emerald" id="kpiCashSales">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Nequi / Daviplata</span>
+            <strong class="kpi-val is-blue" id="kpiDigitalSales">$ 0</strong>
+          </div>
+          <div class="kpi-card">
+            <span class="kpi-label">Fiados pendientes</span>
+            <strong class="kpi-val is-amber" id="kpiFiadosPending">$ 0</strong>
+          </div>
+        </div>
+
+        <div class="cash-columns">
+          <section class="panel-card">
+            <div class="panel-card-head">
+              <h3>Cuentas por cobrar (Fiados)</h3>
+            </div>
+            <div class="records-list" id="fiadosList"></div>
+          </section>
+
+          <section class="panel-card">
+            <div class="panel-card-head">
+              <h3>Ventas registradas</h3>
+              <button type="button" class="btn btn-danger-soft btn-xs" id="resetSalesBtn">Nuevo turno</button>
+            </div>
+            <div class="records-list" id="salesHistoryList"></div>
+          </section>
+        </div>
+      </section>
+    </main>
+
+    <!-- Floating Bottom Cart Bar (Menu Mode) -->
+    <div class="floating-cart is-hidden no-print" id="floatingCartBar">
+      <div class="floating-cart-info">
+        <span class="cart-count-badge" id="floatingCartCount">0</span>
+        <div>
+          <div class="cart-bar-label">Tu pedido</div>
+          <strong class="cart-bar-total" id="floatingCartTotal">$ 0</strong>
+        </div>
+      </div>
+      <button type="button" class="btn btn-emerald" id="openCartDrawerBtn">Revisar y Pedir</button>
+    </div>
+
+    <!-- MODAL: WHATSAPP CART CHECKOUT -->
+    <div class="modal-backdrop is-hidden no-print" id="cartModal">
+      <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="cartModalTitle">
+        <div class="modal-head">
+          <h2 id="cartModalTitle">Tu Pedido para WhatsApp</h2>
+          <button type="button" class="icon-close-btn" id="closeCartModalBtn" aria-label="Cerrar">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="cart-modal-items" id="cartItemsContainer"></div>
+
+          <div class="field-group">
+            <div class="mini-label">¿Cómo lo quieres?</div>
+            <div class="seg-row" id="deliveryModeRow">
+              <button type="button" class="seg-btn is-active" data-mode="domicilio">Domicilio</button>
+              <button type="button" class="seg-btn" data-mode="recoger">Recoger</button>
+              <button type="button" class="seg-btn" data-mode="mesa">En Mesa</button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="mini-label" for="custNameInput">Tu nombre</label>
+            <input type="text" id="custNameInput" class="input-field input-sm" placeholder="Ej: Laura Gómez">
+          </div>
+
+          <div class="field-group" id="custAddressGroup">
+            <label class="mini-label" for="custAddressInput">Dirección / Barrio / Referencia</label>
+            <input type="text" id="custAddressInput" class="input-field input-sm" placeholder="Ej: Barrio El Centro, frente al parque">
+          </div>
+
+          <div class="field-group is-hidden" id="custTableGroup">
+            <label class="mini-label" for="custTableInput">Número de mesa</label>
+            <input type="text" id="custTableInput" class="input-field input-sm" placeholder="Ej: Mesa 4">
+          </div>
+
+          <div class="field-group">
+            <div class="mini-label">Método de pago</div>
+            <div class="seg-row" id="custPayRow">
+              <button type="button" class="seg-btn is-active" data-pay="Efectivo">Efectivo</button>
+              <button type="button" class="seg-btn" data-pay="Nequi">Nequi</button>
+              <button type="button" class="seg-btn" data-pay="Daviplata">Daviplata</button>
+            </div>
+            <div class="nequi-hint is-hidden" id="nequiHintBox"></div>
+          </div>
+
+          <div class="field-group" id="custCashNoteGroup">
+            <label class="mini-label" for="custCashInput">¿Con qué billete pagas? (opcional)</label>
+            <input type="text" id="custCashInput" class="input-field input-sm" placeholder="Ej: Con $50.000 para llevar devuelta">
+          </div>
+
+          <div class="field-group">
+            <label class="mini-label" for="custNotesInput">Notas del pedido (opcional)</label>
+            <input type="text" id="custNotesInput" class="input-field input-sm" placeholder="Ej: Sin cebolla, ají aparte">
+          </div>
+
+          <div class="summary-lines">
+            <div class="sum-line"><span>Subtotal</span><span id="cartSubtotalVal">$ 0</span></div>
+            <div class="sum-line" id="cartDeliveryLine"><span>Domicilio</span><span id="cartDeliveryVal">$ 0</span></div>
+            <div class="sum-line is-total"><span>Total</span><strong id="cartGrandTotalVal">$ 0</strong></div>
+          </div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-outline" id="copyOrderTextBtn">Copiar texto</button>
+          <button type="button" class="btn btn-emerald" id="sendWhatsappOrderBtn">Enviar por WhatsApp</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: PRINTABLE QR POSTER -->
+    <div class="modal-backdrop is-hidden" id="qrModal">
+      <div class="modal-card modal-qr" role="dialog" aria-modal="true" aria-labelledby="qrModalTitle">
+        <div class="modal-head no-print">
+          <h2 id="qrModalTitle">Cartel QR Imprimible (100% Offline)</h2>
+          <button type="button" class="icon-close-btn" id="closeQrModalBtn" aria-label="Cerrar">×</button>
+        </div>
+        <div class="modal-body">
+          <div class="qr-poster" id="printableQrPoster">
+            <div class="qr-poster-eyebrow">ESCANEA CON TU CELULAR</div>
+            <h3 class="qr-poster-name" id="qrBizName">Asadero El Fogón Chairense</h3>
+            <p class="qr-poster-sub">Mira el menú actualizado y haz tu pedido directo a WhatsApp sin esperar</p>
+            <div class="qr-canvas-box" id="qrSvgMount"></div>
+            <div class="qr-poster-foot" id="qrFooterHint">Efectivo · Nequi · Daviplata</div>
+          </div>
+          <div class="share-url-row no-print">
+            <input type="text" id="shareableUrlInput" class="input-field input-sm" readonly>
+            <button type="button" class="btn btn-outline btn-sm" id="copyShareUrlBtn">Copiar link</button>
+          </div>
+        </div>
+        <div class="modal-foot no-print">
+          <button type="button" class="btn btn-primary" id="printQrPosterBtn">Imprimir / Guardar PDF</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- MODAL: QUICK DEMO & BUSINESS CUSTOMIZATION -->
+    <div class="modal-backdrop is-hidden no-print" id="configModal">
+      <div class="modal-card modal-wide" role="dialog" aria-modal="true" aria-labelledby="configModalTitle">
+        <div class="modal-head">
+          <h2 id="configModalTitle">Personalizar Restaurante (Modo Demo)</h2>
+          <button type="button" class="icon-close-btn" id="closeConfigModalBtn" aria-label="Cerrar">×</button>
+        </div>
+        <div class="modal-body">
+          <p class="section-sub">Cambia el nombre y WhatsApp en 10 segundos antes de mostrarlo a un dueño de restaurante.</p>
+          <div class="config-grid">
+            <div class="field-group">
+              <label class="mini-label" for="cfgBizName">Nombre del restaurante</label>
+              <input type="text" id="cfgBizName" class="input-field input-sm" maxlength="60">
+            </div>
+            <div class="field-group">
+              <label class="mini-label" for="cfgBizCity">Ciudad / Municipio</label>
+              <input type="text" id="cfgBizCity" class="input-field input-sm" maxlength="50">
+            </div>
+            <div class="field-group">
+              <label class="mini-label" for="cfgBizTagline">Descripción corta</label>
+              <input type="text" id="cfgBizTagline" class="input-field input-sm" maxlength="90">
+            </div>
+            <div class="field-group">
+              <label class="mini-label" for="cfgBizWa">WhatsApp de pedidos (con 57)</label>
+              <input type="text" id="cfgBizWa" class="input-field input-sm" placeholder="573001234567">
+            </div>
+            <div class="field-group">
+              <label class="mini-label" for="cfgBizNequi">Número Nequi / Daviplata</label>
+              <input type="text" id="cfgBizNequi" class="input-field input-sm" placeholder="300 123 4567">
+            </div>
+            <div class="field-group">
+              <label class="mini-label" for="cfgDeliveryFee">Domicilio (COP)</label>
+              <input type="number" id="cfgDeliveryFee" class="input-field input-sm" min="0" step="500">
+            </div>
+            <div class="field-group">
+              <label class="mini-label" for="cfgTableCount">Número de mesas</label>
+              <input type="number" id="cfgTableCount" class="input-field input-sm" min="2" max="20">
+            </div>
+          </div>
+
+          <hr class="divider">
+
+          <h3 class="sub-heading">Agregar plato rápido al menú</h3>
+          <div class="add-dish-grid">
+            <input type="text" id="newDishName" class="input-field input-sm" placeholder="Nombre (ej: Mojarra frita)">
+            <select id="newDishCat" class="input-field input-sm">
+              <option value="Almuerzos">Almuerzos</option>
+              <option value="Asados">Asados</option>
+              <option value="Comida Rápida">Comida Rápida</option>
+              <option value="Bebidas">Bebidas</option>
+              <option value="Adicionales">Adicionales</option>
+            </select>
+            <input type="number" id="newDishPrice" class="input-field input-sm" min="500" step="500" placeholder="Precio COP">
+            <button type="button" class="btn btn-primary btn-sm" id="addDishBtn">+ Agregar</button>
+          </div>
+
+          <div class="manage-dishes-list" id="manageDishesList"></div>
+        </div>
+        <div class="modal-foot">
+          <button type="button" class="btn btn-danger-soft btn-sm" id="resetDemoBtn">Restaurar demo</button>
+          <button type="button" class="btn btn-primary" id="saveConfigBtn">Guardar cambios</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast is-hidden no-print" id="toastEl" role="status" aria-live="polite"></div>
+  </div>
+
+  <script src="./assets/qr.js"></script>
+  <script src="./assets/app.js"></script>
+</body>
+</html>
