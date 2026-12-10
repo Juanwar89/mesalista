@@ -1,0 +1,69 @@
+name: Cloud QA & 24/7 Support Workers
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  issues:
+    types: [opened]
+  schedule:
+    - cron: "05 14 * * *"
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+  cloud-qa:
+    if: github.event_name == 'push' || github.event_name == 'pull_request'
+    name: Headless Chrome E2E & Offline PWA Suite
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Run MesaLista test suite
+        run: python -m unittest discover -s tests -v
+
+  uptime-watchdog:
+    if: github.event_name == 'schedule'
+    name: Daily Live PWA & llms.txt Uptime Check
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify GitHub Pages and llms.txt return HTTP 200
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          STATUS_MAIN=$(curl -s -o /dev/null -w "%{http_code}" https://juanwar89.github.io/mesalista/)
+          STATUS_LLMS=$(curl -s -o /dev/null -w "%{http_code}" https://juanwar89.github.io/mesalista/llms.txt)
+          echo "Main HTTP: $STATUS_MAIN | llms.txt HTTP: $STATUS_LLMS"
+          if [ "$STATUS_MAIN" != "200" ] || [ "$STATUS_LLMS" != "200" ]; then
+            gh issue create --repo "$REPO" \
+              --title "[Uptime Alert] MesaLista returned non-200 ($STATUS_MAIN / $STATUS_LLMS)" \
+              --body "Automated daily check detected non-200 HTTP response on live PWA deployment."
+            exit 1
+          fi
+
+  support-triage:
+    if: >-
+      github.event_name == 'issues' &&
+      github.event.action == 'opened' &&
+      github.event.issue.user.login != 'Juanwar89' &&
+      !endsWith(github.event.issue.user.login, '[bot]')
+    name: 24/7 First-Response Issue Triage
+    runs-on: ubuntu-latest
+    steps:
+      - name: Confirm receipt to external user
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          ISSUE_NUM: ${{ github.event.issue.number }}
+        run: |
+          gh issue comment "$ISSUE_NUM" --repo "$REPO" --body "¡Gracias por escribir! Confirmamos recepción — si reportas un detalle en móvil o impresión térmica, cuéntanos tu navegador/dispositivo para reproducirlo y agregar prueba."

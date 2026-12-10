@@ -1,0 +1,12 @@
+name: Feedback or Feature Request
+description: Report a mobile/PWA issue or suggest an improvement for MesaLista
+title: "[MesaLista] "
+labels: ["triage"]
+body:
+  - type: textarea
+    id: details
+    attributes:
+      label: ¿Qué ocurrió o qué mejora necesitas?
+      description: Indica navegador/celular si es un error visual o de impresión.
+    validations:
+      required: true
