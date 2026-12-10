@@ -40,8 +40,9 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         return
 
 
-class ReusableTCPServer(socketserver.TCPServer):
+class ReusableTCPServer(socketserver.ThreadingMixIn, socketserver.TCPServer):
     allow_reuse_address = True
+    daemon_threads = True
 
 
 def run_headless_dom(browser_bin: str, url: str) -> str:
@@ -49,6 +50,7 @@ def run_headless_dom(browser_bin: str, url: str) -> str:
         cmd = [
             browser_bin,
             "--headless=new",
+            "--no-sandbox",
             "--disable-gpu",
             "--no-first-run",
             "--no-default-browser-check",
@@ -227,6 +229,7 @@ class MesaListaTestCase(unittest.TestCase):
             shutil.copy2(ROOT / "sw.js", work / "sw.js")
             (work / "_runner.js").write_text(E2E_RUNNER_SCRIPT, encoding="utf-8")
             idx = (ROOT / "index.html").read_text(encoding="utf-8")
+            idx = re.sub(r'<script[^>]*gc\.zgo\.at[^>]*></script>', "", idx)
             (work / "index_e2e.html").write_text(
                 idx.replace("</body>", '  <script src="./_runner.js"></script>\n</body>'),
                 encoding="utf-8",
